@@ -52,12 +52,26 @@ Rules:
   Section 2: 3 catchy YouTube Shorts title ideas + 5 relevant hashtags.
 """
 
-# 2. Try 3 free Gemini models in order with automatic fallback
+# 2. Auto-discover active Gemini Flash models on your key + fallback list
 g_host = "generativelanguage." + "googleapis.com"
+models_to_try = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-flash"]
+
+try:
+    list_res = requests.get(f"https://{g_host}/v1beta/models?key={GEMINI_KEY}", timeout=15).json()
+    live_flash = [
+        m["name"].replace("models/", "")
+        for m in list_res.get("models", [])
+        if "flash" in m.get("name", "") and "generateContent" in m.get("supportedGenerationMethods", [])
+    ]
+    if live_flash:
+        models_to_try = live_flash + models_to_try
+except Exception as e:
+    print("Model list fetch skipped:", e)
+
 raw_output = None
 last_error = ""
 
-for model in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
+for model in dict.fromkeys(models_to_try):
     try:
         gemini_url = f"https://{g_host}/v1beta/models/{model}:generateContent?key={GEMINI_KEY}"
         resp = requests.post(
