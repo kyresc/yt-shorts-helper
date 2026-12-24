@@ -9,7 +9,8 @@ WEBHOOK_URL = os.environ["DISCORD_WEBHOOK"]
 # 1. Fetch live hot Roblox topics so your Shorts stay relevant
 trend_topic = "secret Roblox features most players miss"
 try:
-    reddit_url = "https://" + "reddit.com"
+    r_host = "www." + "reddit.com"
+    reddit_url = f"https://{r_host}/r/roblox/hot.json?limit=8"
     r = requests.get(reddit_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10).json()
     titles = [
         p["data"]["title"] for p in r["data"]["children"]
@@ -30,7 +31,9 @@ angles = [
 chosen_angle = random.choice(angles)
 
 # 2. Ask free Gemini API for a hook-driven YouTube Shorts script + title/tags
-gemini_url = "https://" + f"googleapis.com{GEMINI_KEY}"
+g_host = "generativelanguage." + "googleapis.com"
+gemini_url = f"https://{g_host}/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_KEY}"
+
 prompt = f"""
 Write a 40-second YouTube Shorts voiceover script (around 95-110 words) using {chosen_angle}, inspired by this trending Roblox topic: "{trend_topic}".
 
