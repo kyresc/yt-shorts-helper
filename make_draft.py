@@ -1,77 +1,75 @@
 import os
 import random
 import subprocess
+import xml.etree.ElementTree as ET
 import requests
 
 GEMINI_KEY = os.environ["GEMINI_API_KEY"].strip()
 WEBHOOK_URL = os.environ["DISCORD_WEBHOOK"].strip()
 
 # ==========================================
-# 1. PULL LIVE ROBLOX-ONLY TRENDING TOPICS
+# 1. RESEARCH LIVE "IN THIS TOWN" STORY TRENDS
 # ==========================================
-live_roblox_topics = []
-banned_words = ["exploit", "executor", "hack", "cheat", "bypass", "script", "ban wave", "solara", "synapse"]
+live_story_ideas = []
 
-def is_safe_roblox_topic(text):
-    lower = text.lower()
-    return len(text) > 15 and not any(bad in lower for bad in banned_words)
+# Pull real-time "In This Town Roblox Story" titles/ideas via Google News/YouTube RSS
+try:
+    g_news = "news." + "google.com"
+    rss_url = f"https://{g_news}/rss/search?q=%22in+this+town%22+roblox+story&hl=en-US&gl=US&ceid=US:en"
+    xml_text = requests.get(rss_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10).text
+    root = ET.fromstring(xml_text)
+    for item in root.findall(".//item/title")[:10]:
+        if item.text:
+            clean = item.text.split(" - ")[0].strip()
+            if len(clean) > 12:
+                live_story_ideas.append(clean)
+except Exception as e:
+    print("Live story search skipped:", e)
 
-# Pull hot posts from multiple active Roblox subreddits
-roblox_subs = ["roblox", "RobloxHelp", "bloxfruits", "ROBLOXmemes", "robloxgamedev"]
-
-for sub in roblox_subs:
-    try:
-        r_host = "www." + "reddit.com"
-        url = f"https://{r_host}/r/{sub}/hot.json?limit=12"
-        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}, timeout=10).json()
-        for post in r.get("data", {}).get("children", []):
-            data = post.get("data", {})
-            title = data.get("title", "").strip()
-            if not data.get("stickied") and is_safe_roblox_topic(title):
-                live_roblox_topics.append(f"[r/{sub}] {title}")
-    except Exception as e:
-        print(f"r/{sub} fetch skipped:", e)
-
-# Emergency Roblox-only backup ONLY if Reddit is completely down
-emergency_roblox_backup = [
-    "the creepiest unsolved mystery inside a classic Roblox game",
-    "a crazy true story about a rare Roblox limited item worth thousands",
-    "a wholesome Roblox story that made millions of players emotional",
-    "3 hidden Roblox features and secrets 99% of players never notice",
-    "the weirdest forgotten Roblox event that gave away ultra-rare items"
+# Proven viral "In This Town" real-life-style premises as backup/inspiration
+viral_town_rules = [
+    "short names are only allowed awake during the day, and long names only wake up at night",
+    "nobody remembers what happened yesterday—everyone wakes up with blank memories every morning, except me",
+    "every lie you tell turns into a visible mark on your face that never washes off",
+    "everyone has a number above their head showing how many times they will say 'sorry' before their voice disappears forever",
+    "failing even one school exam gets you locked away by the principal forever",
+    "everyone only gets 100 words to speak each month, and rich kids buy extra words from poor kids",
+    "a pinky promise is physically unbreakable—and I accidentally made two I couldn't both keep",
+    "everyone wears a mask hiding their real emotion, and taking it off in public is illegal",
+    "every person is born with a stopwatch counting down to the exact second they meet their soulmate",
+    "everyone in town has to smile 24/7, because anyone caught frowning vanishes overnight"
 ]
 
-if live_roblox_topics:
-    sample_trends = random.sample(live_roblox_topics, min(8, len(live_roblox_topics)))
-    trend_context = "Live trending Roblox community topics right now:\n- " + "\n- ".join(sample_trends)
-    source_label = "Live Roblox Trends"
+if live_story_ideas:
+    trend_reference = "Trending 'In This Town' Roblox story titles right now:\n- " + "\n- ".join(live_story_ideas[:5])
+    inspiration_rule = random.choice(viral_town_rules)
+    source_label = "Live 'In This Town' Trend Research"
 else:
-    trend_context = "Roblox story idea: " + random.choice(emergency_roblox_backup)
-    source_label = "Roblox Backup Pool"
+    trend_reference = "Classic viral 'In This Town' story format"
+    inspiration_rule = random.choice(viral_town_rules)
+    source_label = "Viral 'In This Town' Story Pool"
 
 # ==========================================
-# 2. WRITE VIRAL ROBLOX ANIMATED STORY SCRIPT
+# 2. WRITE FIRST-PERSON "IN THIS TOWN" TWIST
 # ==========================================
 prompt = f"""
-You are a viral Roblox YouTube Shorts & animated story scriptwriter.
-Every single video MUST be 100% about Roblox.
+You are a viral YouTube Shorts storyteller who writes "In This Town..." Roblox animated stories (like GreenBroRants, Xenost, and Blocktown Tales).
 
-Look at these live trending Roblox topics and pick the most interesting one—or turn it into a gripping Roblox story, eerie Roblox mystery, crazy true player moment, or mind-blowing Roblox fact:
+Research context:
+{trend_reference}
 
-{trend_context}
+Write a brand-new, gripping 45-second first-person story (105 to 120 words) built around a strange town rule inspired by: "{inspiration_rule}" (or invent an even better, completely original real-life town rule).
 
-Choose whatever storytelling style works best for an animated Roblox text-to-speech Short (dramatic Roblox story, spooky Roblox urban legend, crazy true Roblox event, or fast-paced Roblox update/secret breakdown).
-
-STRICT RULES:
-- MUST be 100% focused on Roblox. Never talk about non-Roblox tech, finance, or other games.
-- NEVER mention hacking, exploits, executors, cheats, or bypassing anti-cheat. Keep it 100% YouTube monetization-safe.
-- Start with an explosive 3-second curiosity hook about Roblox (no "Hey guys" or "Welcome back").
-- Write 95 to 110 words of vivid, visual Roblox sentences (easy for an AI video generator to animate with Roblox characters and scenes).
-- End with a seamless loop or engaging question about Roblox that sparks comments.
+CRITICAL STYLE RULES (DO NOT BREAK THESE):
+1. REAL-LIFE TONE ONLY: Never use video-game words like "players", "avatars", "Robux", "noobs", "obbies", "admins", or "Roblox" inside the story. Talk about normal people ("everyone", "kids at school", "my neighbor", "the mayor", "my mom", "my desk") using normal human names (like Liam, Maya, Leo, Noah, Chloe).
+2. HOOK: The very first words MUST be "In this town," followed immediately by the strange rule that controls everyone's daily life.
+3. PERSONAL STAKES ("Except me" or "My secret"): Show how the rule affects normal school/family life, and introduce the narrator's specific problem or secret.
+4. JAW-DROPPING PLOT TWIST: End with a sharp, unexpected twist in the final 2 sentences that completely changes the meaning of the rule or reveals a hidden truth about someone close to the narrator.
+5. VISUAL & PACED FOR TTS: Short, vivid, punchy sentences that an AI animation tool can easily turn into 3D school, house, and town scenes.
 
 Format your reply into two clear sections separated by '---':
-Section 1: ONLY the exact spoken narration text (no stage directions, emojis, or labels).
-Section 2: 3 viral Roblox YouTube Shorts title ideas + 5 high-traffic Roblox hashtags.
+Section 1: ONLY the exact spoken narration text (no titles, no scene labels, no emojis).
+Section 2: 3 viral YouTube Shorts titles (e.g., "In This Town, Nobody Remembers Yesterday... 😱 #roblox #plottwist") + 5 tags (#roblox #robloxstory #inthistown #plottwist #shorts).
 """
 
 g_host = "generativelanguage." + "googleapis.com"
@@ -119,12 +117,12 @@ with open("narration.txt", "w", encoding="utf-8") as f:
     f.write(narration)
 
 # ==========================================
-# 3. GENERATE VOICEOVER MP3
+# 3. GENERATE NATURAL STORYTELLING VOICEOVER
 # ==========================================
 voice_ok = False
-for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
+for voice in ["en-US-AndrewNeural", "en-US-ChristopherNeural", "en-US-BrianNeural"]:
     res = subprocess.run([
-        "edge-tts", "--voice", voice, "--rate=+8%",
+        "edge-tts", "--voice", voice, "--rate=+6%",
         "--file", "narration.txt", "--write-media", "voice.mp3"
     ])
     if res.returncode == 0 and os.path.exists("voice.mp3"):
@@ -138,7 +136,7 @@ if not voice_ok:
 # 4. SEND TO DISCORD
 # ==========================================
 message = (
-    f"🎬 **Daily Roblox Shorts Draft Ready!**\n"
+    f"🎬 **Daily 'In This Town' Roblox Story Draft!**\n"
     f"**Source:** `{source_label}`\n\n"
     f"**📜 Script:**\n> {narration}\n\n"
     f"**🏷️ Titles & Hashtags:**\n{metadata}"
