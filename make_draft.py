@@ -1,58 +1,87 @@
 import os
 import random
 import subprocess
+import xml.etree.ElementTree as ET
 import requests
 
 GEMINI_KEY = os.environ["GEMINI_API_KEY"].strip()
 WEBHOOK_URL = os.environ["DISCORD_WEBHOOK"].strip()
 
-# 1. Fetch live hot Roblox topics with a built-in viral backup list
-backup_topics = [
-    "why Roblox keeps banning rare limited items",
-    "secret Roblox settings that boost FPS instantly",
-    "the biggest Roblox account scams happening right now",
-    "forgotten Roblox events that gave away rare items",
-    "how Roblox anti-cheat actually detects executors",
-    "hidden Roblox features 99% of players never notice",
-    "the weirdest unsolved mysteries in classic Roblox games",
-    "why older Roblox games feel completely different today"
-]
-trend_topic = random.choice(backup_topics)
+# ==========================================
+# 1. PULL REAL-TIME TRENDING TOPICS FIRST
+# ==========================================
+live_topics = []
+banned_words = ["exploit", "executor", "hack", "cheat", "bypass", "script", "ban wave", "solara", "synapse"]
 
+def is_safe_topic(text):
+    lower = text.lower()
+    return len(text) > 15 and not any(bad in lower for bad in banned_words)
+
+# Source A: Live Hot Posts from r/roblox & r/RobloxHelp
+for sub in ["roblox", "gaming"]:
+    try:
+        r_host = "www." + "reddit.com"
+        url = f"https://{r_host}/r/{sub}/hot.json?limit=15"
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}, timeout=10).json()
+        for post in r.get("data", {}).get("children", []):
+            data = post.get("data", {})
+            title = data.get("title", "").strip()
+            if not data.get("stickied") and is_safe_topic(title):
+                live_topics.append(f"[{sub.upper()} TRENDING] {title}")
+    except Exception as e:
+        print(f"Reddit {sub} fetch skipped:", e)
+
+# Source B: Live Google Trends Daily RSS Feed
 try:
-    r_host = "www." + "reddit.com"
-    reddit_url = f"https://{r_host}/r/roblox/hot.json?limit=10"
-    r = requests.get(reddit_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}, timeout=10).json()
-    titles = [
-        p["data"]["title"] for p in r.get("data", {}).get("children", [])
-        if not p["data"].get("stickied") and len(p["data"].get("title", "")) > 15
-    ]
-    if titles:
-        trend_topic = random.choice(titles[:6])
+    gt_host = "trends." + "google.com"
+    gt_url = f"https://{gt_host}/trending/rss?geo=US"
+    gt_xml = requests.get(gt_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10).text
+    root = ET.fromstring(gt_xml)
+    for item in root.findall(".//item/title")[:10]:
+        if item.text and is_safe_topic(item.text):
+            live_topics.append(f"[GOOGLE TRENDING] {item.text.strip()}")
 except Exception as e:
-    print("Using backup topic pool:", e)
+    print("Google Trends fetch skipped:", e)
 
-angles = [
-    "a fast-paced 'Did You Know' Roblox fact breakdown",
-    "a gripping true story or mystery behind a Roblox update",
-    "3 quick Roblox tips players wish they knew sooner",
-    "explaining a viral Roblox trend or controversy in 40 seconds"
+# Emergency backup ONLY if all live internet feeds fail
+emergency_backup = [
+    "the creepiest unsolved mystery inside a classic Roblox game",
+    "a wholesome Roblox story that made millions of players emotional",
+    "a crazy true story about a rare Roblox item worth thousands",
+    "3 mind-blowing Roblox secrets hidden in plain sight"
 ]
-chosen_angle = random.choice(angles)
 
+if live_topics:
+    # Give Gemini a mix of up to 6 real-time trending topics so it picks the most viral one!
+    sample_trends = random.sample(live_topics, min(6, len(live_topics)))
+    trend_context = "Live trending topics right now:\n- " + "\n- ".join(sample_trends)
+    source_label = "Live Real-Time Trends"
+else:
+    trend_context = "Topic idea: " + random.choice(emergency_backup)
+    source_label = "Backup Pool (Live feeds unreachable)"
+
+# ==========================================
+# 2. LET GEMINI PICK THE BEST VIRAL SHORTS ANGLE
+# ==========================================
 prompt = f"""
-Write a 40-second YouTube Shorts voiceover script (95-110 words) using {chosen_angle}, inspired by this topic: "{trend_topic}".
+You are a viral YouTube Shorts & animated story scriptwriter.
+Look at these real-time trending topics and pick whichever one has the highest viral potential—or blend a trending topic with a gripping Roblox/gaming story, wild true event, mystery, or mind-blowing fact:
 
-Rules:
-- Start with an immediate 3-second curiosity hook (no "Hey guys" or "Welcome back").
-- Keep sentences short, punchy, and easy to follow over gameplay.
-- End with a natural loop or question that encourages comments.
-- Format your reply into two clear sections separated by '---':
-  Section 1: ONLY the exact spoken narration text (no stage directions, emojis, or labels).
-  Section 2: 3 catchy YouTube Shorts title ideas + 5 relevant hashtags.
+{trend_context}
+
+Choose whatever storytelling style works best for an animated text-to-speech Short (dramatic story, eerie mystery, crazy true moment, or fast-paced breakdown).
+
+STRICT SAFETY RULES:
+- NEVER mention hacking, exploits, executors, cheats, or bypassing anti-cheat. Keep it 100% YouTube monetization-safe.
+- Start with an explosive 3-second curiosity hook (no "Hey guys" or "Welcome back").
+- Write 95 to 110 words of vivid, visual sentences (easy for an AI video generator to animate scene-by-scene).
+- End with a seamless loop or engaging question that sparks comments.
+
+Format your reply into two clear sections separated by '---':
+Section 1: ONLY the exact spoken narration text (no stage directions, emojis, or labels).
+Section 2: 3 viral YouTube Shorts title ideas + 5 high-traffic hashtags.
 """
 
-# 2. Auto-discover active Gemini Flash models on your key + fallback list
 g_host = "generativelanguage." + "googleapis.com"
 models_to_try = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-2.5-flash"]
 
@@ -97,7 +126,9 @@ metadata = parts[1].strip() if len(parts) > 1 else ""
 with open("narration.txt", "w", encoding="utf-8") as f:
     f.write(narration)
 
-# 3. Generate voiceover MP3 with edge-tts (with backup voice fallback)
+# ==========================================
+# 3. GENERATE VOICEOVER MP3
+# ==========================================
 voice_ok = False
 for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
     res = subprocess.run([
@@ -111,10 +142,12 @@ for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
 if not voice_ok:
     raise RuntimeError("edge-tts failed to generate voice.mp3")
 
-# 4. Send the script, titles, and voice.mp3 to Discord
+# ==========================================
+# 4. SEND TO DISCORD
+# ==========================================
 message = (
     f"🎬 **Daily YouTube Shorts Draft Ready!**\n"
-    f"**Topic:** `{trend_topic[:80]}`\n\n"
+    f"**Source:** `{source_label}`\n\n"
     f"**📜 Script:**\n> {narration}\n\n"
     f"**🏷️ Titles & Hashtags:**\n{metadata}"
 )
