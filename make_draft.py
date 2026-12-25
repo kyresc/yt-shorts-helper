@@ -1,85 +1,77 @@
 import os
 import random
 import subprocess
-import xml.etree.ElementTree as ET
 import requests
 
 GEMINI_KEY = os.environ["GEMINI_API_KEY"].strip()
 WEBHOOK_URL = os.environ["DISCORD_WEBHOOK"].strip()
 
 # ==========================================
-# 1. PULL REAL-TIME TRENDING TOPICS FIRST
+# 1. PULL LIVE ROBLOX-ONLY TRENDING TOPICS
 # ==========================================
-live_topics = []
+live_roblox_topics = []
 banned_words = ["exploit", "executor", "hack", "cheat", "bypass", "script", "ban wave", "solara", "synapse"]
 
-def is_safe_topic(text):
+def is_safe_roblox_topic(text):
     lower = text.lower()
     return len(text) > 15 and not any(bad in lower for bad in banned_words)
 
-# Source A: Live Hot Posts from r/roblox & r/RobloxHelp
-for sub in ["roblox", "gaming"]:
+# Pull hot posts from multiple active Roblox subreddits
+roblox_subs = ["roblox", "RobloxHelp", "bloxfruits", "ROBLOXmemes", "robloxgamedev"]
+
+for sub in roblox_subs:
     try:
         r_host = "www." + "reddit.com"
-        url = f"https://{r_host}/r/{sub}/hot.json?limit=15"
+        url = f"https://{r_host}/r/{sub}/hot.json?limit=12"
         r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}, timeout=10).json()
         for post in r.get("data", {}).get("children", []):
             data = post.get("data", {})
             title = data.get("title", "").strip()
-            if not data.get("stickied") and is_safe_topic(title):
-                live_topics.append(f"[{sub.upper()} TRENDING] {title}")
+            if not data.get("stickied") and is_safe_roblox_topic(title):
+                live_roblox_topics.append(f"[r/{sub}] {title}")
     except Exception as e:
-        print(f"Reddit {sub} fetch skipped:", e)
+        print(f"r/{sub} fetch skipped:", e)
 
-# Source B: Live Google Trends Daily RSS Feed
-try:
-    gt_host = "trends." + "google.com"
-    gt_url = f"https://{gt_host}/trending/rss?geo=US"
-    gt_xml = requests.get(gt_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10).text
-    root = ET.fromstring(gt_xml)
-    for item in root.findall(".//item/title")[:10]:
-        if item.text and is_safe_topic(item.text):
-            live_topics.append(f"[GOOGLE TRENDING] {item.text.strip()}")
-except Exception as e:
-    print("Google Trends fetch skipped:", e)
-
-# Emergency backup ONLY if all live internet feeds fail
-emergency_backup = [
+# Emergency Roblox-only backup ONLY if Reddit is completely down
+emergency_roblox_backup = [
     "the creepiest unsolved mystery inside a classic Roblox game",
+    "a crazy true story about a rare Roblox limited item worth thousands",
     "a wholesome Roblox story that made millions of players emotional",
-    "a crazy true story about a rare Roblox item worth thousands",
-    "3 mind-blowing Roblox secrets hidden in plain sight"
+    "3 hidden Roblox features and secrets 99% of players never notice",
+    "the weirdest forgotten Roblox event that gave away ultra-rare items"
 ]
 
-if live_topics:
-    # Give Gemini a mix of up to 6 real-time trending topics so it picks the most viral one!
-    sample_trends = random.sample(live_topics, min(6, len(live_topics)))
-    trend_context = "Live trending topics right now:\n- " + "\n- ".join(sample_trends)
-    source_label = "Live Real-Time Trends"
+if live_roblox_topics:
+    sample_trends = random.sample(live_roblox_topics, min(8, len(live_roblox_topics)))
+    trend_context = "Live trending Roblox community topics right now:\n- " + "\n- ".join(sample_trends)
+    source_label = "Live Roblox Trends"
 else:
-    trend_context = "Topic idea: " + random.choice(emergency_backup)
-    source_label = "Backup Pool (Live feeds unreachable)"
+    trend_context = "Roblox story idea: " + random.choice(emergency_roblox_backup)
+    source_label = "Roblox Backup Pool"
 
 # ==========================================
-# 2. LET GEMINI PICK THE BEST VIRAL SHORTS ANGLE
+# 2. WRITE VIRAL ROBLOX ANIMATED STORY SCRIPT
 # ==========================================
 prompt = f"""
-You are a viral YouTube Shorts & animated story scriptwriter.
-Look at these real-time trending topics and pick whichever one has the highest viral potential—or blend a trending topic with a gripping Roblox/gaming story, wild true event, mystery, or mind-blowing fact:
+You are a viral Roblox YouTube Shorts & animated story scriptwriter.
+Every single video MUST be 100% about Roblox.
+
+Look at these live trending Roblox topics and pick the most interesting one—or turn it into a gripping Roblox story, eerie Roblox mystery, crazy true player moment, or mind-blowing Roblox fact:
 
 {trend_context}
 
-Choose whatever storytelling style works best for an animated text-to-speech Short (dramatic story, eerie mystery, crazy true moment, or fast-paced breakdown).
+Choose whatever storytelling style works best for an animated Roblox text-to-speech Short (dramatic Roblox story, spooky Roblox urban legend, crazy true Roblox event, or fast-paced Roblox update/secret breakdown).
 
-STRICT SAFETY RULES:
+STRICT RULES:
+- MUST be 100% focused on Roblox. Never talk about non-Roblox tech, finance, or other games.
 - NEVER mention hacking, exploits, executors, cheats, or bypassing anti-cheat. Keep it 100% YouTube monetization-safe.
-- Start with an explosive 3-second curiosity hook (no "Hey guys" or "Welcome back").
-- Write 95 to 110 words of vivid, visual sentences (easy for an AI video generator to animate scene-by-scene).
-- End with a seamless loop or engaging question that sparks comments.
+- Start with an explosive 3-second curiosity hook about Roblox (no "Hey guys" or "Welcome back").
+- Write 95 to 110 words of vivid, visual Roblox sentences (easy for an AI video generator to animate with Roblox characters and scenes).
+- End with a seamless loop or engaging question about Roblox that sparks comments.
 
 Format your reply into two clear sections separated by '---':
 Section 1: ONLY the exact spoken narration text (no stage directions, emojis, or labels).
-Section 2: 3 viral YouTube Shorts title ideas + 5 high-traffic hashtags.
+Section 2: 3 viral Roblox YouTube Shorts title ideas + 5 high-traffic Roblox hashtags.
 """
 
 g_host = "generativelanguage." + "googleapis.com"
@@ -146,7 +138,7 @@ if not voice_ok:
 # 4. SEND TO DISCORD
 # ==========================================
 message = (
-    f"🎬 **Daily YouTube Shorts Draft Ready!**\n"
+    f"🎬 **Daily Roblox Shorts Draft Ready!**\n"
     f"**Source:** `{source_label}`\n\n"
     f"**📜 Script:**\n> {narration}\n\n"
     f"**🏷️ Titles & Hashtags:**\n{metadata}"
